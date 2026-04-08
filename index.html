@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设计任务管理系统V8n - 精油工厂</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        :root {
+            --primary-green: #10b981;
+            --primary-green-dark: #059669;
+            --primary-green-light: #d1fae5;
+            --bg-color: #f5f5f7;
+            --card-bg: rgba(255, 255, 255, 0.8);
+            --text-primary: #1d1d1f;
+            --text-secondary: #86868b;
+            --border-color: rgba(0, 0, 0, 0.08);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; background: var(--bg-color); min-height: 100vh; color: var(--text-primary); -webkit-font-smoothing: antialiased; }
+        .header { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; padding: 20px 30px; display: flex; justify-content: space-between; align-items: center; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+        .header h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.5px; }
+        .header .subtitle { font-size: 13px; opacity: 0.9; margin-top: 3px; font-weight: 400; }
+        .user-info { display: flex; align-items: center; gap: 15px; }
+        .role-badge { background: rgba(255,255,255,0.25); padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 500; backdrop-filter: blur(10px); }
+        .btn-logout { background: rgba(255,255,255,0.25); border: none; color: white; padding: 8px 18px; border-radius: 20px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.3s ease; }
+        .btn-logout:hover { background: rgba(255,255,255,0.4); }
+        .container { max-width: 1600px; margin: 0 auto; padding: 24px; }
+        .login-page { display: flex; justify-content: center; align-items: center; min-height: 100vh; background: linear-gradient(135deg, #10b981 0%, #34d399 50%, #059669 100%); }
+        .login-box { background: rgba(255, 255, 255, 0.95); padding: 44px; border-radius: 24px; width: 90%; max-width: 420px; box-shadow: 0 25px 80px rgba(0,0,0,0.15); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.5); }
+        .login-title { text-align: center; font-size: 26px; font-weight: 700; margin-bottom: 35px; color: var(--text-primary); letter-spacing: -0.5px; }
+        .tab-nav { display: flex; gap: 8px; margin-bottom: 28px; background: rgba(255,255,255,0.6); padding: 6px; border-radius: 16px; backdrop-filter: blur(10px); border: 1px solid var(--border-color); }
+        .tab-btn { flex: 1; padding: 12px 20px; border: none; background: transparent; cursor: pointer; font-size: 15px; color: var(--text-secondary); border-radius: 12px; font-weight: 500; transition: all 0.3s ease; }
+        .tab-btn.active { color: white; background: var(--primary-green); font-weight: 600; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3); }
+        .tab-btn:hover:not(.active) { color: var(--text-primary); background: rgba(255,255,255,0.5); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .role-select { display: grid; gap: 12px; margin-bottom: 24px; }
+        .role-btn { padding: 18px 24px; border: 2px solid var(--border-color); border-radius: 16px; background: white; cursor: pointer; display: flex; align-items: center; gap: 16px; transition: all 0.3s ease; }
+        .role-btn:hover, .role-btn.selected { border-color: var(--primary-green); background: var(--primary-green-light); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(16, 185, 129, 0.15); }
+        .role-icon { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 26px; background: var(--primary-green-light); }
+        .role-name { font-weight: 600; font-size: 16px; color: var(--text-primary); }
+        .password-input, .text-input { width: 100%; padding: 14px 18px; border: 2px solid var(--border-color); border-radius: 12px; font-size: 15px; margin-bottom: 16px; transition: all 0.3s ease; background: rgba(255,255,255,0.8); }
+        .password-input:focus, .text-input:focus { border-color: var(--primary-green); outline: none; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.1); }
+        .login-btn { width: 100%; padding: 16px; background: linear-gradient(135deg, var(--primary-green) 0%, var(--primary-green-dark) 100%); color: white; border: none; border-radius: 12px; font-size: 17px; font-weight: 600; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3); }
+        .login-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(16, 185, 129, 0.4); }
+        .error-msg { color: #ef4444; font-size: 13px; margin-top: 12px; text-align: center; font-weight: 500; }
+        .form-container { max-width: 900px; margin: 0 auto; background: var(--card-bg); border-radius: 20px; padding: 32px; box-shadow: 0 4px 24px rgba(0,0,0,0.06); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.5); }
+        .form-title { font-size: 22px; font-weight: 700; margin-bottom: 28px; color: var(--text-primary); letter-spacing: -0.5px; }
+        .form-group { margin-bottom: 24px; }
+        .form-label { display: block; font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 10px; }
+        .form-label .required { color: #ef4444; margin-left: 4px; }
+        .form-input, .form-select, .form-textarea { width: 100%; padding: 14px 18px; border: 1.5px solid var(--border-color); border-radius: 12px; font-size: 15px; transition: all 0.3s ease; background: rgba(255,255,255,0.9); }
+        .form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--primary-green); outline: none; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.1); }
+        .form-textarea { min-height: 120px; resize: vertical; }
+        .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+        .file-upload-area { border: 2px dashed var(--border-color); border-radius: 16px; padding: 40px; text-align: center; cursor: pointer; transition: all 0.3s ease; background: rgba(255,255,255,0.5); }
+        .file-upload-area:hover { border-color: var(--primary-green); background: var(--primary-green-light); }
+        .file-list { margin-top: 16px; }
+        .file-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; background: rgba(255,255,255,0.9); border-radius: 10px; margin-bottom: 10px; border: 1px solid var(--border-color); }
+        .submit-btn { width: 100%; padding: 16px; background: linear-gradient(135deg, var(--primary-green) 0%, var(--primary-green-dark) 100%); color: white; border: none; border-radius: 12px; font-size: 17px; font-weight: 600; cursor: pointer; margin-top: 12px; transition: all 0.3s ease; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3); }
+        .submit-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(16, 185, 129, 0.4); }
+        .submit-btn.small { width: auto; padding: 10px 20px; font-size: 14px; }
+        .submit-btn.secondary { background: rgba(255,255,255,0.9); color: var(--text-primary); border: 1px solid var(--border-color); }
+        .submit-btn.secondary:hover { background: white; }
+        .submit-btn.danger { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); }
+        .table-container { background: var(--card-bg); border-radius: 20px; padding: 28px; box-shadow: 0 4px 24px rgba(0,0,0,0.06); overflow-x: auto; margin-bottom: 24px; backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.5); }
+        .table-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px; }
+        .filter-group { display: flex; gap: 12px; flex-wrap: wrap; }
+        .filter-select { padding: 10px 14px; border: 1.5px solid var(--border-color); border-radius: 10px; font-size: 14px; background: rgba(255,255,255,0.9); transition: all 0.3s ease; }
+        .filter-select:focus { border-color: var(--primary-green); outline: none; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1); }
+        .data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+        .data-table th { background: rgba(16, 185, 129, 0.08); padding: 14px 18px; text-align: left; font-weight: 600; color: var(--text-primary); border-bottom: 2px solid rgba(16, 185, 129, 0.2); }
+        .data-table td { padding: 14px 18px; border-bottom: 1px solid var(--border-color); vertical-align: top; }
+        .data-table tr:hover td { background: rgba(16, 185, 129, 0.04); }
+        .status-badge { display: inline-block; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .status-待开始 { background: rgba(107, 114, 128, 0.15); color: #6b7280; }
+        .status-设计中 { background: rgba(59, 130, 246, 0.15); color: #2563eb; }
+        .status-待审核 { background: rgba(245, 158, 11, 0.15); color: #d97706; }
+        .status-修改中 { background: rgba(239, 68, 68, 0.15); color: #dc2626; }
+        .status-已完成 { background: rgba(16, 185, 129, 0.2); color: #059669; }
+        .status-需要修改 { background: rgba(236, 72, 153, 0.15); color: #db2777; }
+        .time-badge { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; background: rgba(16, 185, 129, 0.15); color: var(--primary-green-dark); }
+        .action-btn { padding: 6px 12px; border: none; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; margin-right: 6px; transition: all 0.2s ease; }
+        .action-btn:hover { transform: translateY(-1px); }
+        .btn-view { background: rgba(16, 185, 129, 0.15); color: var(--primary-green-dark); }
+        .btn-reject { background: rgba(239, 68, 68, 0.15); color: #dc2626; }
+        .btn-edit { background: rgba(245, 158, 11, 0.15); color: #d97706; }
+        .btn-download { background: rgba(59, 130, 246, 0.15); color: #2563eb; }
+        .page { display: none; }
+        .page.active { display: block; animation: fadeIn 0.4s ease; }
+        .toast { position: fixed; top: 24px; right: 24px; padding: 16px 28px; border-radius: 14px; color: white; font-size: 15px; font-weight: 500; z-index: 9999; box-shadow: 0 10px 40px rgba(0,0,0,0.2); backdrop-filter: blur(10px); }
+        .toast.success { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+        .toast.error { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); z-index: 1000; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        .modal.active { display: flex; animation: fadeIn 0.3s ease; }
+        .modal-content { background: rgba(255, 255, 255, 0.95); border-radius: 24px; width: 90%; max-width: 700px; max-height: 85vh; overflow-y: auto; padding: 32px; box-shadow: 0 25px 80px rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.5); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border-color); }
+        .modal-title { font-size: 20px; font-weight: 700; color: var(--text-primary); }
+        .modal-close { background: none; border: none; font-size: 28px; cursor: pointer; color: var(--text-secondary); transition: all 0.2s; }
+        .modal-close:hover { color: var(--text-primary); transform: scale(1.1); }
+        .detail-row { display: flex; margin-bottom: 16px; }
+        .detail-label { width: 120px; font-weight: 600; color: var(--text-secondary); flex-shrink: 0; }
+        .revision-item { padding: 20px; background: rgba(255, 255, 255, 0.9); border-radius: 16px; margin-bottom: 12px; border: 1px solid var(--border-color); box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+        .revision-header { display: flex; justify-content: space-between; margin-bottom: 12px; align-items: center; }
+        .revision-number { font-weight: 700; color: var(--primary-green-dark); font-size: 15px; }
+        .export-menu { display: flex; gap: 12px; flex-wrap: wrap; }
+        .export-btn { padding: 10px 18px; border: 1.5px solid var(--border-color); border-radius: 10px; background: rgba(255,255,255,0.9); cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.3s ease; }
+        .export-btn:hover { border-color: var(--primary-green); background: var(--primary-green-light); color: var(--primary-green-dark); }
+        .stats-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 24px; }
+        .stat-card { background: var(--card-bg); padding: 24px; border-radius: 20px; box-shadow: 0 4px 24px rgba(0,0,0,0.06); text-align: center; backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.5); transition: all 0.3s ease; cursor: pointer; }
+        .stat-card:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(16, 185, 129, 0.15); }
+        .stat-number { font-size: 36px; font-weight: 800; background: linear-gradient(135deg, var(--primary-green) 0%, var(--primary-green-dark) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .stat-label { font-size: 14px; color: var(--text-secondary); margin-top: 8px; font-weight: 500; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 24px; }
+        .stat-box { background: var(--card-bg); padding: 24px; border-radius: 20px; box-shadow: 0 4px 24px rgba(0,0,0,0.06); text-align: center; backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.5); }
+        .quick-filters { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .quick-filter-btn { padding: 8px 16px; border: 1.5px solid var(--border-color); border-radius: 10px; background: rgba(255,255,255,0.9); cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.3s ease; }
+        .quick-filter-btn:hover { border-color: var(--primary-green); background: var(--primary-green-light); color: var(--primary-green-dark); }
+        .date-filter { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }
+        .date-input { padding: 10px 14px; border: 1.5px solid var(--border-color); border-radius: 10px; font-size: 14px; background: rgba(255,255,255,0.9); }
+        .admin-section { margin-bottom: 32px; }
+        .admin-section-title { font-size: 16px; font-weight: 600; margin-bottom: 15px; color: #333; }
+        .revision-files { margin-top: 10px; padding: 10px; background: #f0f9ff; border-radius: 6px; }
+        .revision-files-title { font-weight: 500; font-size: 12px; color: #666; margin-bottom: 5px; }
+        @media (max-width: 768px) { .form-row-3, .stats-cards, .stats-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div id="loginPage" class="login-page">
+        <div class="login-box">
+            <div class="login-title">设计任务管理系统 V8c</div>
+            <div class="tab-nav">
+                <button class="tab-btn active" onclick="switchTab('login')">登录</button>
+                <button class="tab-btn" onclick="switchTab('register')">注册</button>
+                <button class="tab-btn" onclick="switchTab('role')">角色入口</button>
+            </div>
+            <div id="loginTab" class="tab-content active">
+                <input type="text" class="text-input" id="loginName" placeholder="姓名（实名）">
+                <select class="password-input" id="loginDept">
+                    <option value="">选择部门</option>
+                    <option value="中香内贸部">中香内贸部</option>
+                    <option value="中香外贸部">中香外贸部</option>
+                    <option value="琦华顿事业部">琦华顿事业部</option>
+                    <option value="梵香谷">梵香谷</option>
+                    <option value="林韵香苑">林韵香苑</option>
+                    <option value="琦华顿多媒体部门">琦华顿多媒体部门</option>
+                </select>
+                <button class="login-btn" onclick="userLogin()">登录</button>
+            </div>
+            <div id="registerTab" class="tab-content">
+                <input type="text" class="text-input" id="regName" placeholder="姓名（实名）">
+                <select class="password-input" id="regDept">
+                    <option value="">选择部门</option>
+                    <option value="中香内贸部">中香内贸部</option>
+                    <option value="中香外贸部">中香外贸部</option>
+                    <option value="琦华顿事业部">琦华顿事业部</option>
+                    <option value="梵香谷">梵香谷</option>
+                    <option value="林韵香苑">林韵香苑</option>
+                    <option value="琦华顿多媒体部门">琦华顿多媒体部门</option>
+                </select>
+                <button class="login-btn" onclick="userRegister()">注册</button>
+            </div>
+            <div id="roleTab" class="tab-content">
+                <div class="role-select">
+                    <div class="role-btn" onclick="selectRole('designer', this)">
+                        <div class="role-icon">🎨</div>
+                        <div><div class="role-name">设计师</div></div>
+                    </div>
+                    <div class="role-btn" onclick="selectRole('admin', this)">
+                        <div class="role-icon">👑</div>
+                        <div><div class="role-name">管理者</div></div>
+                    </div>
+                </div>
+                <input type="password" class="password-input" id="rolePassword" placeholder="请输入密码">
+                <button class="login-btn" onclick="roleLoginSubmit()">进入系统</button>
+            </div>
+            <div class="error-msg" id="errorMsg"></div>
+        </div>
+    </div>
+
+    <div id="mainPage" class="page">
+        <div class="header">
+            <div>
+                <h1>设计任务管理系统 V8c</h1>
+                <div class="subtitle" id="userDisplay">精油工厂</div>
+            </div>
+            <div class="user-info">
+                <span class="role-badge" id="currentRole">业务员</span>
+                <button class="btn-logout" onclick="logout()">退出登录</button>
+            </div>
+        </div>
+        <div class="container">
+            <!-- 业务员页面 -->
+            <div id="salesPage" class="page">
+                <div class="tab-nav" id="salesTabNav">
+                    <button class="tab-btn active" onclick="switchSalesTab('main')" id="tabMain">首页</button>
+                    <button class="tab-btn" onclick="switchSalesTab('tasks')" id="tabTasks">任务记录</button>
+                </div>
+                
+                <!-- 业务员首页 -->
+                <div id="salesMainTab" class="tab-content active">
+                    <div class="stats-cards">
+                        <div class="stat-card" style="cursor:pointer;" onclick="switchSalesTab('tasks')"><div class="stat-number" id="statTotal">0</div><div class="stat-label">我的任务</div></div>
+                        <div class="stat-card" style="cursor:pointer;" onclick="switchSalesTab('tasks')"><div class="stat-number" id="statPending">0</div><div class="stat-label">进行中</div></div>
+                        <div class="stat-card" style="cursor:pointer;" onclick="switchSalesTab('tasks')"><div class="stat-number" id="statRejected">0</div><div class="stat-label">需修改</div></div>
+                        <div class="stat-card" style="cursor:pointer;" onclick="switchSalesTab('tasks')"><div class="stat-number" id="statCompleted">0</div><div class="stat-label">已完成</div></div>
+                    </div>
+                    
+                    <div class="form-container">
+                        <div class="form-title">📝 提交新设计需求</div>
+                        <form id="salesForm">
+                            <div class="form-row-3">
+                                <div class="form-group"><label class="form-label">业务员 <span class="required">*</span></label><input type="text" class="form-input" id="salesName" readonly></div>
+                                <div class="form-group"><label class="form-label">部门 <span class="required">*</span></label><input type="text" class="form-input" id="salesDept" readonly></div>
+                                <div class="form-group"><label class="form-label">指派设计师 <span class="required">*</span></label><select class="form-select" id="salesDesigner" required><option value="">请选择</option><option value="胡工">胡工</option><option value="郭工">郭工</option></select></div>
+                            </div>
+                            <div class="form-group"><label class="form-label">设计需求 <span class="required">*</span></label><input type="text" class="form-input" id="salesNeed" placeholder="例如：车载香膏包装设计" required></div>
+                            <div class="form-row-3">
+                                <div class="form-group"><label class="form-label">开始时间 <span class="required">*</span></label><input type="datetime-local" class="form-input" id="salesStartTime" required></div>
+                                <div class="form-group"><label class="form-label">截止时间 <span class="required">*</span></label><input type="datetime-local" class="form-input" id="salesEndTime" required></div>
+                                <div class="form-group"><label class="form-label">优先级</label><select class="form-select" id="salesPriority"><option value="紧急">紧急</option><option value="高">高</option><option value="中" selected>中</option><option value="低">低</option></select></div>
+                            </div>
+                            <div class="form-group"><label class="form-label">参考图/资料</label><div class="file-upload-area" onclick="document.getElementById('salesRefFiles').click()"><div>点击或拖拽文件到此处上传</div></div><input type="file" id="salesRefFiles" style="display:none" multiple onchange="handleSalesFiles(event)"><div class="file-list" id="salesRefFileList"></div></div>
+                            <div class="form-group"><label class="form-label">需求说明</label><textarea class="form-textarea" id="salesDesc" placeholder="详细描述设计需求"></textarea></div>
+                            <button type="button" class="submit-btn" onclick="submitSalesForm()">提交需求</button>
+                        </form>
+                    </div>
+                </div>
+                
+                <!-- 业务员任务列表子页面 -->
+                <div id="salesTasksTab" class="tab-content">
+                    <div style="margin-bottom:20px;">
+                        <button class="submit-btn secondary" style="width:auto;" onclick="switchSalesTab('main')">← 返回首页</button>
+                    </div>
+                    
+                    <div class="table-container" style="margin-bottom:20px;">
+                        <div class="table-toolbar">
+                            <div style="font-size: 18px; font-weight: 600;">📋 任务记录列表</div>
+                        </div>
+                        <div style="padding:15px 20px;border-bottom:1px solid #e5e7eb;">
+                            <div class="filter-group">
+                                <select class="filter-select" id="myStatusFilter" onchange="renderMyTasks()">
+                                    <option value="">全部状态</option>
+                                    <option value="待开始">待开始</option>
+                                    <option value="设计中">设计中</option>
+                                    <option value="待审核">待审核</option>
+                                    <option value="修改中">修改中</option>
+                                    <option value="需要修改">需要修改</option>
+                                    <option value="已完成">已完成</option>
+                                </select>
+                                <select class="filter-select" id="myDesignerFilter" onchange="renderMyTasks()"><option value="">全部设计师</option><option value="胡工">胡工</option><option value="郭工">郭工</option></select>
+                                <input type="date" class="date-input" id="myStartDate" onchange="renderMyTasks()" style="width:auto;padding:6px 10px;">
+                                <span>到</span>
+                                <input type="date" class="date-input" id="myEndDate" onchange="renderMyTasks()" style="width:auto;padding:6px 10px;">
+                                <input type="text" class="filter-select" id="myTaskSearch" placeholder="搜索任务名称" onkeyup="renderMyTasks()" style="width:150px;">
+                            </div>
+                        </div>
+                        <div id="myTasksList"></div>
+                    </div>
+                    
+                    <div class="table-container">
+                        <div class="table-toolbar">
+                            <div style="font-size: 18px; font-weight: 600;">📝 修改记录查询</div>
+                        </div>
+                        <div style="padding:15px 20px;border-bottom:1px solid #e5e7eb;">
+                            <div class="filter-group">
+                                <select class="filter-select" id="revisionTaskFilter" onchange="renderRevisionHistory()">
+                                    <option value="">全部任务</option>
+                                </select>
+                                <select class="filter-select" id="revisionStatusFilterInner" onchange="renderRevisionHistory()">
+                                    <option value="">全部状态</option>
+                                    <option value="待审核">待审核</option>
+                                    <option value="已完成">已完成</option>
+                                    <option value="需要修改">需要修改</option>
+                                </select>
+                                <input type="text" class="filter-select" id="revisionSearchInputInner" placeholder="搜索任务名称" onkeyup="renderRevisionHistory()" style="width:150px;">
+                            </div>
+                        </div>
+                        <div id="revisionHistoryList"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 设计师页面 -->
+            <div id="designerPage" class="page">
+                <div class="stats-cards">
+                    <div class="stat-card"><div class="stat-number" id="designerTotal">0</div><div class="stat-label">本月任务</div></div>
+                    <div class="stat-card"><div class="stat-number" id="designerCompleted">0</div><div class="stat-label">本月完成</div></div>
+                    <div class="stat-card"><div class="stat-number" id="designerRevisions">0</div><div class="stat-label">本月修改</div></div>
+                    <div class="stat-card"><div class="stat-number" id="designerPending">0</div><div class="stat-label">待处理</div></div>
+                </div>
+                <div class="table-container">
+                    <div class="table-toolbar">
+                        <div style="font-size: 18px; font-weight: 600;">设计任务列表</div>
+                        <div class="filter-group">
+                            <select class="filter-select" id="deptFilter" onchange="renderDesignerTable()"><option value="">全部部门</option><option value="中香内贸部">中香内贸部</option><option value="中香外贸部">中香外贸部</option><option value="琦华顿事业部">琦华顿事业部</option><option value="梵香谷">梵香谷</option><option value="林韵香苑">林韵香苑</option><option value="琦华顿多媒体部门">琦华顿多媒体部门</option></select>
+                            <select class="filter-select" id="designerStatusFilter" onchange="renderDesignerTable()"><option value="">全部状态</option><option value="待开始">待开始</option><option value="设计中">设计中</option><option value="待审核">待审核</option><option value="修改中">修改中</option><option value="需要修改">需要修改</option><option value="已完成">已完成</option><option value="未完成">未完成（待开始/设计中/待审核/修改中/需要修改）</option></select>
+                            <select class="filter-select" id="designerNameFilter" onchange="renderDesignerTable()"><option value="">全部设计师</option><option value="胡工">胡工</option><option value="郭工">郭工</option><option value="未指派">未指派</option></select>
+                            <input type="text" class="filter-select" id="salesNameFilter" placeholder="筛选业务员姓名" onkeyup="renderDesignerTable()" style="width:150px;">
+                            <input type="text" class="filter-select" id="designerTaskSearch" placeholder="搜索任务名称" onkeyup="renderDesignerTable()" style="width:150px;">
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>设计需求</th>
+                                    <th>业务员</th>
+                                    <th>部门</th>
+                                    <th>开始时间</th>
+                                    <th>截止时间</th>
+                                    <th>需求说明</th>
+                                    <th>参考图</th>
+                                    <th>修改次数</th>
+                                    <th>完成天数</th>
+                                    <th>状态</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="designerTasksTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 管理者页面 -->
+            <div id="adminPage" class="page">
+                <div class="stats-grid">
+                    <div class="stat-box"><div style="font-size:28px;font-weight:700;color:#667eea;" id="adminTotalTasks">0</div><div style="font-size:13px;color:#666;">总任务数</div></div>
+                    <div class="stat-box"><div style="font-size:28px;font-weight:700;color:#667eea;" id="adminTotalRevisions">0</div><div style="font-size:13px;color:#666;">总修改次数</div></div>
+                    <div class="stat-box"><div style="font-size:28px;font-weight:700;color:#667eea;" id="adminCompletedTasks">0</div><div style="font-size:13px;color:#666;">已完成</div></div>
+                </div>
+                <div class="admin-section"><div class="admin-section-title">月度统计</div><div class="table-container"><canvas id="monthlyChart" height="100"></canvas></div></div>
+                <div class="admin-section"><div class="admin-section-title">人员统计</div><div id="personStats"></div></div>
+                <div class="admin-section"><div class="admin-section-title">设计师统计</div><div id="designerStats"></div></div>
+                <div class="admin-section"><div class="admin-section-title">部门统计</div><div id="deptStats"></div></div>
+                <div class="admin-section">
+                    <div class="admin-section-title">全部任务列表</div>
+                    <div class="table-container">
+                        <div class="table-toolbar">
+                            <div>
+                                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+                                    <select class="filter-select" id="adminDeptFilter" onchange="applyAdminFilters()"><option value="">全部部门</option><option value="中香内贸部">中香内贸部</option><option value="中香外贸部">中香外贸部</option><option value="琦华顿事业部">琦华顿事业部</option><option value="梵香谷">梵香谷</option><option value="林韵香苑">林韵香苑</option><option value="琦华顿多媒体部门">琦华顿多媒体部门</option></select>
+                                    <select class="filter-select" id="adminDesignerFilter" onchange="applyAdminFilters()"><option value="">全部设计师</option><option value="胡工">胡工</option><option value="郭工">郭工</option></select>
+                                    <select class="filter-select" id="adminStatusFilter" onchange="applyAdminFilters()"><option value="">全部状态</option><option value="待开始">待开始</option><option value="设计中">设计中</option><option value="待审核">待审核</option><option value="修改中">修改中</option><option value="需要修改">需要修改</option><option value="已完成">已完成</option></select>
+                                    <select class="filter-select" id="adminRevisionSort" onchange="applyAdminFilters()"><option value="">修改次数排序</option><option value="desc">修改次数最多</option><option value="asc">修改次数最少</option></select>
+                                </div>
+                                <div class="quick-filters"><button class="quick-filter-btn" onclick="setDateRange('week')">本周</button><button class="quick-filter-btn" onclick="setDateRange('month')">本月</button><button class="quick-filter-btn" onclick="setDateRange('year')">本年</button><button class="quick-filter-btn" onclick="setDateRange('all')">全部</button></div>
+                                <div class="date-filter"><span>从</span><input type="date" class="date-input" id="exportStartDate"><span>到</span><input type="date" class="date-input" id="exportEndDate"><button class="quick-filter-btn" onclick="filterByDateRange()">筛选</button></div>
+                            </div>
+                            <div class="export-menu"><button class="export-btn" onclick="exportToExcel()">Excel</button><button class="export-btn" onclick="exportToPDF()">PDF</button><button class="export-btn" onclick="exportToJSON()">JSON</button><button class="submit-btn small danger" onclick="clearAllData()">清空</button></div>
+                        </div>
+                        <div class="table-wrapper"><table class="data-table"><thead><tr><th>设计需求</th><th>业务员</th><th>部门</th><th>设计师</th><th>修改次数</th><th>完成天数</th><th>状态</th><th>操作</th></tr></thead><tbody id="adminTasksTable"></tbody></table></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 弹窗 -->
+    <div id="detailModal" class="modal"><div class="modal-content"><div class="modal-header"><div class="modal-title">任务详情</div><button class="modal-close" onclick="closeDetailModal()">&times;</button></div><div id="detailBody"></div></div></div>
+    <div id="modifyModal" class="modal"><div class="modal-content"><div class="modal-header"><div class="modal-title">提交修改</div><button class="modal-close" onclick="closeModifyModal()">&times;</button></div><div id="modifyBody"><div class="form-group"><label class="form-label">修改说明 <span class="required">*</span></label><textarea class="form-textarea" id="modifyReason" placeholder="请说明本次修改的内容..." style="min-height:100px;"></textarea></div><div class="form-group"><label class="form-label">上传修改后的文件</label><div class="file-upload-area" onclick="document.getElementById('modifyFiles').click()"><div>点击上传修改后的文件</div></div><input type="file" id="modifyFiles" style="display:none" multiple onchange="handleModifyFiles(event)"><div class="file-list" id="modifyFileList"></div></div><button type="button" class="submit-btn" onclick="submitModify()">提交修改</button></div></div></div>
+    <div id="rejectModal" class="modal"><div class="modal-content"><div class="modal-header"><div class="modal-title">打回修改</div><button class="modal-close" onclick="closeRejectModal()">&times;</button></div><div id="rejectBody"><div class="form-group"><label class="form-label">打回原因/修改要求 <span class="required">*</span></label><textarea class="form-textarea" id="rejectReason" placeholder="请详细说明需要修改的地方..." style="min-height:120px;"></textarea></div><button type="button" class="submit-btn" onclick="submitReject()">确认打回</button></div></div></div>
+
+    <script>
+        const ROLE_PASSWORDS = { designer: '123', admin: '123' };
+        let users = JSON.parse(localStorage.getItem('designUsers_v8')) || [];
+        let tasks = JSON.parse(localStorage.getItem('designTasks_v8')) || [];
+        let currentUser = null, currentRole = null, selectedRole = null;
+        let salesTempFiles = [], modifyTempFiles = [];
+        let pendingTaskId = null, monthlyChart = null, filteredTasks = [];
+
+        window.onload = function() {
+            const savedUser = sessionStorage.getItem('currentUser_v8');
+            const savedRole = sessionStorage.getItem('currentRole_v8');
+            if (savedUser && savedRole) {
+                currentUser = JSON.parse(savedUser);
+                currentRole = savedRole;
+                enterSystem();
+            }
+        };
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            if (tab === 'login') { document.querySelectorAll('.tab-btn')[0].classList.add('active'); document.getElementById('loginTab').classList.add('active'); }
+            else if (tab === 'register') { document.querySelectorAll('.tab-btn')[1].classList.add('active'); document.getElementById('registerTab').classList.add('active'); }
+            else if (tab === 'role') { document.querySelectorAll('.tab-btn')[2].classList.add('active'); document.getElementById('roleTab').classList.add('active'); }
+            document.getElementById('errorMsg').textContent = '';
+        }
+
+        function userRegister() {
+            const name = document.getElementById('regName').value.trim();
+            const dept = document.getElementById('regDept').value;
+            if (!name || !dept) { showError('请填写姓名和选择部门'); return; }
+            if (users.find(u => u.name === name && u.dept === dept)) { showError('该姓名已在此部门注册'); return; }
+            users.push({ name, dept, role: 'sales', createdAt: new Date().toISOString() });
+            localStorage.setItem('designUsers_v8', JSON.stringify(users));
+            showToast('注册成功！请登录', 'success');
+            switchTab('login');
+            document.getElementById('loginName').value = name;
+            document.getElementById('loginDept').value = dept;
+        }
+
+        function userLogin() {
+            const name = document.getElementById('loginName').value.trim();
+            const dept = document.getElementById('loginDept').value;
+            if (!name || !dept) { showError('请输入姓名和选择部门'); return; }
+            const user = users.find(u => u.name === name && u.dept === dept);
+            if (!user) { showError('姓名或部门错误，请先注册'); return; }
+            currentUser = user; currentRole = 'sales';
+            sessionStorage.setItem('currentUser_v8', JSON.stringify(currentUser));
+            sessionStorage.setItem('currentRole_v8', currentRole);
+            enterSystem();
+        }
+
+        function selectRole(role, btn) {
+            selectedRole = role;
+            document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+        }
+
+        function roleLoginSubmit() {
+            if (!selectedRole) { showError('请选择角色'); return; }
+            const password = document.getElementById('rolePassword').value;
+            if (password !== ROLE_PASSWORDS[selectedRole]) { showError('密码错误'); return; }
+            currentUser = { name: selectedRole === 'designer' ? '设计师' : '管理者', role: selectedRole };
+            currentRole = selectedRole;
+            sessionStorage.setItem('currentUser_v8', JSON.stringify(currentUser));
+            sessionStorage.setItem('currentRole_v8', currentRole);
+            enterSystem();
+        }
+
+        function enterSystem() {
+            document.getElementById('loginPage').style.display = 'none';
+            document.getElementById('mainPage').classList.add('active');
+            document.getElementById('userDisplay').textContent = currentUser.dept ? currentUser.dept + ' - ' + currentUser.name : currentUser.name;
+            showRolePage(currentRole);
+        }
+
+        function showRolePage(role) {
+            document.getElementById('salesPage').classList.remove('active');
+            document.getElementById('designerPage').classList.remove('active');
+            document.getElementById('adminPage').classList.remove('active');
+            const roleNames = { sales: '业务员', designer: '设计师', admin: '管理者' };
+            document.getElementById('currentRole').textContent = roleNames[role];
+            if (role === 'sales') {
+                document.getElementById('salesPage').classList.add('active');
+                document.getElementById('salesName').value = currentUser.name;
+                document.getElementById('salesDept').value = currentUser.dept;
+                const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+                document.getElementById('salesStartTime').value = now.toISOString().slice(0, 16);
+                updateSalesStats(); renderMyTasks(); renderRevisionHistory();
+            } else if (role === 'designer') {
+                document.getElementById('designerPage').classList.add('active');
+                updateDesignerStats(); renderDesignerTable();
+            } else if (role === 'admin') {
+                document.getElementById('adminPage').classList.add('active');
+                filteredTasks = [...tasks];
+                renderAdminStats(); renderPersonStats(); renderDesignerStats(); renderDeptStats(); renderMonthlyChart(); renderAdminTable();
+            }
+        }
+
+        function logout() {
+            currentUser = null; currentRole = null; selectedRole = null;
+            sessionStorage.removeItem('currentUser_v8');
+            sessionStorage.removeItem('currentRole_v8');
+            document.getElementById('loginPage').style.display = 'flex';
+            document.getElementById('mainPage').classList.remove('active');
+            document.getElementById('loginName').value = '';
+            document.getElementById('loginDept').value = '';
+            document.getElementById('rolePassword').value = '';
+            document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('selected'));
+            selectedRole = null;
+        }
+
+        function showError(msg) { document.getElementById('errorMsg').textContent = msg; }
+        function showToast(msg, type) {
+            const toast = document.createElement('div');
+            toast.className = 'toast ' + type;
+            toast.textContent = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // 计算完成天数
+        function getCompletionDays(startTime, completedAt) {
+            if (!startTime || !completedAt) return '-';
+            const start = new Date(startTime);
+            const end = new Date(completedAt);
+            const diffMs = end - start;
+            const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+            return diffDays + '天';
+        }
+
+        function getRevisionCount(task) { return task.revisions ? task.revisions.length : 0; }
+        function getTaskStatus(task) {
+            if (task.status === '已完成') return '已完成';
+            if (task.revisions && task.revisions.length > 0) {
+                const lastRev = task.revisions[task.revisions.length - 1];
+                if (lastRev.status === '已完成') return '已完成';
+            }
+            return '进行中';
+        }
+
+        // 业务员功能
+        function updateSalesStats() {
+            const myTasks = tasks.filter(t => t.salesName === currentUser.name);
+            document.getElementById('statTotal').textContent = myTasks.length;
+            document.getElementById('statPending').textContent = myTasks.filter(t => getTaskStatus(t) === '进行中').length;
+            document.getElementById('statRejected').textContent = myTasks.filter(t => t.revisions && t.revisions.some(r => r.status === '需要修改')).length;
+            document.getElementById('statCompleted').textContent = myTasks.filter(t => getTaskStatus(t) === '已完成').length;
+        }
+
+        function renderMyTasks() {
+            const statusFilter = document.getElementById('myStatusFilter').value;
+            const designerFilter = document.getElementById('myDesignerFilter').value;
+            const startDate = document.getElementById('myStartDate').value;
+            const endDate = document.getElementById('myEndDate').value;
+            const searchInput = document.getElementById('myTaskSearch') ? document.getElementById('myTaskSearch').value.trim().toLowerCase() : '';
+            
+            let myTasks = tasks.filter(t => t.salesName === currentUser.name);
+            
+            // 状态筛选（使用具体状态）
+            if (statusFilter) myTasks = myTasks.filter(t => (t.status || '待开始') === statusFilter);
+            
+            // 设计师筛选
+            if (designerFilter) myTasks = myTasks.filter(t => t.designer === designerFilter);
+            
+            // 日期范围筛选
+            if (startDate || endDate) {
+                myTasks = myTasks.filter(t => {
+                    const taskDate = new Date(t.createdAt).toISOString().split('T')[0];
+                    return (!startDate || taskDate >= startDate) && (!endDate || taskDate <= endDate);
+                });
+            }
+            
+            // 任务名称搜索
+            if (searchInput) {
+                myTasks = myTasks.filter(t => t.need.toLowerCase().includes(searchInput));
+            }
+            
+            const container = document.getElementById('myTasksList');
+            if (myTasks.length === 0) { container.innerHTML = '<div style="text-align:center;padding:40px;color:#999;">暂无任务</div>'; return; }
+            container.innerHTML = myTasks.map(t => renderTaskItem(t)).join('');
+        }
+
+        function renderTaskItem(t) {
+            const revCount = getRevisionCount(t);
+            const status = getTaskStatus(t);
+            const completionDays = t.status === '已完成' && t.completedAt ? getCompletionDays(t.startTime, t.completedAt) : '-';
+            const hasRevisions = t.revisions && t.revisions.length > 0;
+            let revsHtml = '';
+            if (hasRevisions) {
+                revsHtml = '<div id="taskRevisions-' + t.id + '" style="margin-left:20px;border-left:2px solid #e5e7eb;padding-left:15px;margin-top:10px;display:block;">' + 
+                    t.revisions.map((r, i) => {
+                        let filesHtml = '';
+                        if (r.files && r.files.length > 0) {
+                            filesHtml = '<div class="revision-files"><div class="revision-files-title">修改文件：</div>' + 
+                                r.files.map(f => '<div><a href="' + f.data + '" download="' + f.name + '" style="color:#1e40af;text-decoration:none;">📎 ' + f.name + '</a></div>').join('') + 
+                                '</div>';
+                        }
+                        return '<div style="padding:10px;background:#f9fafb;border-radius:6px;margin-bottom:8px;">' +
+                            '<div style="display:flex;justify-content:space-between;"><strong>第' + (i + 1) + '次修改</strong><span class="status-badge status-' + r.status + '">' + r.status + '</span></div>' +
+                            (r.modifyReason ? '<div style="margin-top:5px;"><strong>修改说明：</strong>' + r.modifyReason + '</div>' : '') +
+                            (r.rejectReason ? '<div style="margin-top:5px;color:#dc2626;"><strong>打回原因：</strong>' + r.rejectReason + '</div>' : '') +
+                            filesHtml +
+                            '</div>';
+                    }).join('') + '</div>';
+            }
+            const toggleIcon = hasRevisions ? '<span id="taskToggleIcon-' + t.id + '" style="margin-right:8px;cursor:pointer;">▼</span>' : '';
+            const toggleAction = hasRevisions ? 'onclick="toggleTaskRevisions(\'' + t.id + '\')"' : '';
+            return '<div class="revision-item"><div class="revision-header" style="cursor:' + (hasRevisions ? 'pointer' : 'default') + ';" ' + toggleAction + '>' + toggleIcon + '<div><span class="revision-number">' + t.need + '</span><span style="font-size:12px;color:#666;margin-left:10px;">(' + t.dept + ')</span></div><span class="status-badge status-' + status + '">' + status + '</span></div>' +
+                '<div style="font-size:13px;color:#666;margin-top:5px;"><strong>设计师：</strong>' + t.designer + ' | <strong>修改次数：</strong>' + revCount + '次 | <strong>完成天数：</strong>' + completionDays + ' | <strong>提交时间：</strong>' + new Date(t.createdAt).toLocaleString('zh-CN') + '</div>' +
+                '<div style="margin-top:10px;"><button class="action-btn btn-view" onclick="viewTaskDetail(\'' + t.id + '\')">查看详情</button></div>' + revsHtml + '</div>';
+        }
+        
+        function toggleTaskRevisions(taskId) {
+            const revsDiv = document.getElementById('taskRevisions-' + taskId);
+            const icon = document.getElementById('taskToggleIcon-' + taskId);
+            if (revsDiv) {
+                const isHidden = revsDiv.style.display === 'none';
+                revsDiv.style.display = isHidden ? 'block' : 'none';
+                if (icon) icon.textContent = isHidden ? '▼' : '▶';
+            }
+        }
+
+        function handleSalesFiles(e) {
+            Array.from(e.target.files).forEach(f => {
+                const r = new FileReader();
+                r.onload = function(ev) { salesTempFiles.push({ name: f.name, data: ev.target.result }); renderSalesFileList(); };
+                r.readAsDataURL(f);
+            });
+        }
+        function renderSalesFileList() {
+            const c = document.getElementById('salesRefFileList');
+            c.innerHTML = salesTempFiles.map((f, i) => '<div class="file-item"><span>📎 ' + f.name + '</span><button style="background:none;border:none;cursor:pointer;color:#999;" onclick="salesTempFiles.splice(' + i + ',1);renderSalesFileList()">✕</button></div>').join('');
+        }
+
+        function submitSalesForm() {
+            const need = document.getElementById('salesNeed').value.trim();
+            const start = document.getElementById('salesStartTime').value;
+            const end = document.getElementById('salesEndTime').value;
+            const designer = document.getElementById('salesDesigner').value;
+            if (!need || !start || !end || !designer) { showToast('请填写所有必填项', 'error'); return; }
+            tasks.push({ id: Date.now().toString(), salesName: currentUser.name, dept: currentUser.dept, need, startTime: start, endTime: end, designer, priority: document.getElementById('salesPriority').value, status: '待开始', refFiles: salesTempFiles, desc: document.getElementById('salesDesc').value, revisions: [], createdAt: new Date().toISOString() });
+            saveTasks();
+            document.getElementById('salesForm').reset(); salesTempFiles = []; renderSalesFileList();
+            const now = new Date(); now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            document.getElementById('salesStartTime').value = now.toISOString().slice(0, 16);
+            document.getElementById('salesName').value = currentUser.name;
+            document.getElementById('salesDept').value = currentUser.dept;
+            updateSalesStats(); renderMyTasks();
+            showToast('需求提交成功！', 'success');
+        }
+
+        function submitRevision(taskId) {
+            pendingTaskId = taskId;
+            document.getElementById('modifyReason').value = '';
+            modifyTempFiles = [];
+            document.getElementById('modifyFileList').innerHTML = '';
+            document.getElementById('modifyModal').classList.add('active');
+        }
+        function handleModifyFiles(e) {
+            Array.from(e.target.files).forEach(f => {
+                const r = new FileReader();
+                r.onload = function(ev) { modifyTempFiles.push({ name: f.name, data: ev.target.result }); renderModifyFileList(); };
+                r.readAsDataURL(f);
+            });
+        }
+        function renderModifyFileList() {
+            document.getElementById('modifyFileList').innerHTML = modifyTempFiles.map((f, i) => '<div class="file-item"><span>📎 ' + f.name + '</span><button style="background:none;border:none;cursor:pointer;color:#999;" onclick="modifyTempFiles.splice(' + i + ',1);renderModifyFileList()">✕</button></div>').join('');
+        }
+        function submitModify() {
+            const reason = document.getElementById('modifyReason').value.trim();
+            if (!reason) { showToast('请填写修改说明', 'error'); return; }
+            const t = tasks.find(x => x.id === pendingTaskId);
+            if (!t) return;
+            if (!t.revisions) t.revisions = [];
+            t.revisions.push({ revisionNumber: t.revisions.length + 1, modifyReason: reason, files: modifyTempFiles, status: '待审核', createdAt: new Date().toISOString() });
+            saveTasks(); closeModifyModal(); updateSalesStats(); renderMyTasks(); renderRevisionHistory(); updateRevisionTaskFilter();
+            showToast('修改提交成功！', 'success');
+        }
+        function closeModifyModal() { document.getElementById('modifyModal').classList.remove('active'); pendingTaskId = null; modifyTempFiles = []; }
+
+        // 业务员子页面切换
+        function switchSalesTab(tab) {
+            if (tab === 'main') {
+                document.getElementById('salesMainTab').classList.add('active');
+                document.getElementById('salesTasksTab').classList.remove('active');
+                document.getElementById('tabMain').classList.add('active');
+                document.getElementById('tabTasks').classList.remove('active');
+            } else if (tab === 'tasks') {
+                document.getElementById('salesMainTab').classList.remove('active');
+                document.getElementById('salesTasksTab').classList.add('active');
+                document.getElementById('tabMain').classList.remove('active');
+                document.getElementById('tabTasks').classList.add('active');
+                renderMyTasks();
+                updateRevisionTaskFilter();
+                renderRevisionHistory();
+            }
+        }
+
+        // 折叠功能
+        let myTasksListCollapsed = false;
+        let revisionHistoryCollapsed = false;
+        
+        function toggleMyTasksList() {
+            myTasksListCollapsed = !myTasksListCollapsed;
+            document.getElementById('myTasksListContent').style.display = myTasksListCollapsed ? 'none' : 'block';
+            document.getElementById('myTasksListIcon').textContent = myTasksListCollapsed ? '▶' : '▼';
+        }
+        
+        function toggleRevisionHistory() {
+            revisionHistoryCollapsed = !revisionHistoryCollapsed;
+            document.getElementById('revisionHistoryContent').style.display = revisionHistoryCollapsed ? 'none' : 'block';
+            document.getElementById('revisionHistoryIcon').textContent = revisionHistoryCollapsed ? '▶' : '▼';
+        }
+        
+        // 修改记录查询 - 主任务子任务层级结构
+        function renderRevisionHistory() {
+            const statusFilter = document.getElementById('revisionStatusFilterInner').value;
+            const searchInput = document.getElementById('revisionSearchInputInner').value.trim().toLowerCase();
+            const taskFilter = document.getElementById('revisionTaskFilter') ? document.getElementById('revisionTaskFilter').value : '';
+            
+            let myTasks = tasks.filter(t => t.salesName === currentUser.name && t.revisions && t.revisions.length > 0);
+            
+            // 任务名称搜索筛选
+            if (searchInput) {
+                myTasks = myTasks.filter(t => t.need.toLowerCase().includes(searchInput));
+            }
+            
+            // 具体任务筛选
+            if (taskFilter) {
+                myTasks = myTasks.filter(t => t.id === taskFilter);
+            }
+            
+            const container = document.getElementById('revisionHistoryList');
+            if (myTasks.length === 0) {
+                container.innerHTML = '<div style="text-align:center;padding:40px;color:#999;">暂无修改记录</div>';
+                return;
+            }
+            
+            // 按任务展示，每个任务下面折叠显示修改记录
+            container.innerHTML = '<div style="padding:0 20px 20px;">' + myTasks.map(t => {
+                let revs = t.revisions;
+                // 状态筛选（针对修改记录）
+                if (statusFilter) {
+                    revs = revs.filter(r => r.status === statusFilter);
+                }
+                if (revs.length === 0) return '';
+                
+                // 按时间倒序排列修改记录
+                revs = [...revs].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+                
+                const revCount = revs.length;
+                const taskId = 'taskRev-' + t.id;
+                
+                return '<div style="margin-bottom:16px;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">' +
+                    // 主任务标题（可点击折叠）
+                    '<div style="padding:15px 20px;background:#f8f9ff;cursor:pointer;display:flex;justify-content:space-between;align-items:center;" onclick="toggleTaskRevisionHistory(\'' + taskId + '\')">' +
+                        '<div style="display:flex;align-items:center;gap:10px;">' +
+                            '<span id="icon-' + taskId + '">▼</span>' +
+                            '<div><strong style="font-size:15px;">' + t.need + '</strong><span style="margin-left:10px;color:#666;font-size:13px;">(' + t.dept + ')</span></div>' +
+                        '</div>' +
+                        '<div style="display:flex;align-items:center;gap:15px;">' +
+                            '<span style="color:#666;font-size:13px;">设计师：' + (t.designer || '未指派') + '</span>' +
+                            '<span class="time-badge">' + revCount + '次修改</span>' +
+                            '<span class="status-badge status-' + (t.status || '待开始') + '">' + (t.status || '待开始') + '</span>' +
+                        '</div>' +
+                    '</div>' +
+                    // 子任务（修改记录）
+                    '<div id="' + taskId + '" style="display:block;">' +
+                        revs.map((r, i) => {
+                            let filesHtml = '';
+                            if (r.files && r.files.length > 0) {
+                                filesHtml = '<div style="margin-top:8px;"><strong>附件：</strong>' + 
+                                    r.files.map(f => '<a href="' + f.data + '" download="' + f.name + '" style="color:#1e40af;text-decoration:none;margin-right:10px;">📎 ' + f.name + '</a>').join('') + 
+                                    '</div>';
+                            }
+                            return '<div style="padding:15px 20px;border-top:1px solid #e5e7eb;background:#fff;">' +
+                                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+                                    '<div><strong style="color:#667eea;">第' + (t.revisions.indexOf(r) + 1) + '次修改</strong><span style="margin-left:10px;color:#999;font-size:13px;">' + new Date(r.createdAt).toLocaleString('zh-CN') + '</span></div>' +
+                                    '<span class="status-badge status-' + r.status + '">' + r.status + '</span>' +
+                                '</div>' +
+                                (r.modifyReason ? '<div style="margin-top:6px;background:#e0e7ff;padding:10px;border-radius:6px;font-size:13px;"><strong>修改说明：</strong>' + r.modifyReason + '</div>' : '') +
+                                (r.rejectReason ? '<div style="margin-top:6px;background:#fee2e2;padding:10px;border-radius:6px;font-size:13px;"><strong>打回原因：</strong>' + r.rejectReason + '</div>' : '') +
+                                filesHtml +
+                            '</div>';
+                        }).join('') +
+                    '</div>' +
+                '</div>';
+            }).join('') + '</div>';
+        }
+        
+        // 修改记录查询中的任务折叠
+        function toggleTaskRevisionHistory(taskId) {
+            const el = document.getElementById(taskId);
+            const icon = document.getElementById('icon-' + taskId);
+            if (el) {
+                const isHidden = el.style.display === 'none';
+                el.style.display = isHidden ? 'block' : 'none';
+                if (icon) icon.textContent = isHidden ? '▼' : '▶';
+            }
+        }
+
+        // 更新修改记录查询中的任务筛选下拉框
+        function updateRevisionTaskFilter() {
+            const select = document.getElementById('revisionTaskFilter');
+            if (!select) return;
+            const currentValue = select.value;
+            
+            // 获取当前业务员的所有任务
+            const myTasks = tasks.filter(t => t.salesName === currentUser.name && t.revisions && t.revisions.length > 0);
+            
+            // 保留"全部任务"选项
+            let html = '<option value="">全部任务</option>';
+            myTasks.forEach(t => {
+                html += '<option value="' + t.id + '"' + (t.id === currentValue ? ' selected' : '') + '>' + t.need + '</option>';
+            });
+            select.innerHTML = html;
+        }
+
+        // 设计师功能
+        function updateDesignerStats() {
+            const now = new Date();
+            const monthTasks = tasks.filter(t => { const d = new Date(t.createdAt); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); });
+            document.getElementById('designerTotal').textContent = monthTasks.length;
+            document.getElementById('designerCompleted').textContent = monthTasks.filter(t => getTaskStatus(t) === '已完成').length;
+            document.getElementById('designerRevisions').textContent = monthTasks.reduce((s, t) => s + getRevisionCount(t), 0);
+            document.getElementById('designerPending').textContent = monthTasks.filter(t => getTaskStatus(t) === '进行中').length;
+        }
+
+        function renderDesignerTable() {
+            const deptFilter = document.getElementById('deptFilter').value;
+            const statusFilter = document.getElementById('designerStatusFilter').value;
+            const designerNameFilter = document.getElementById('designerNameFilter').value;
+            const salesNameFilter = document.getElementById('salesNameFilter').value.trim();
+            const taskSearch = document.getElementById('designerTaskSearch') ? document.getElementById('designerTaskSearch').value.trim().toLowerCase() : '';
+            
+            let list = tasks;
+            
+            // 部门筛选
+            if (deptFilter) list = list.filter(t => t.dept === deptFilter);
+            
+            // 状态筛选
+            if (statusFilter) {
+                if (statusFilter === '未完成') {
+                    const incompleteStatuses = ['待开始', '设计中', '待审核', '修改中', '需要修改'];
+                    list = list.filter(t => incompleteStatuses.includes(t.status || '待开始'));
+                } else {
+                    list = list.filter(t => (t.status || '待开始') === statusFilter);
+                }
+            }
+            
+            // 设计师筛选
+            if (designerNameFilter) {
+                list = list.filter(t => (t.designer || '未指派') === designerNameFilter);
+            }
+            
+            // 业务员名字筛选（支持模糊匹配）
+            if (salesNameFilter) {
+                list = list.filter(t => t.salesName.includes(salesNameFilter));
+            }
+            
+            // 任务名称搜索
+            if (taskSearch) {
+                list = list.filter(t => t.need.toLowerCase().includes(taskSearch));
+            }
+            
+            const tbody = document.getElementById('designerTasksTable');
+            if (list.length === 0) { tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:40px;color:#999;">暂无任务</td></tr>'; return; }
+            tbody.innerHTML = list.map(t => {
+                const revCount = getRevisionCount(t);
+                const status = t.status || '待开始';
+                const refFilesHtml = t.refFiles && t.refFiles.length > 0 ? 
+                    t.refFiles.map(f => '<div><a href="' + f.data + '" download="' + f.name + '" style="color:#1e40af;text-decoration:none;">📎 ' + f.name + '</a></div>').join('') : '无';
+                const completionDays = t.status === '已完成' && t.completedAt ? getCompletionDays(t.startTime, t.completedAt) : '-';
+                const canReject = status !== '已完成';
+                return '<tr>' +
+                    '<td><strong>' + t.need + '</strong></td>' +
+                    '<td>' + t.salesName + '</td>' +
+                    '<td>' + t.dept + '</td>' +
+                    '<td>' + (t.startTime ? new Date(t.startTime).toLocaleDateString('zh-CN') : '-') + '</td>' +
+                    '<td>' + (t.endTime ? new Date(t.endTime).toLocaleDateString('zh-CN') : '-') + '</td>' +
+                    '<td>' + (t.desc || '无') + '</td>' +
+                    '<td>' + refFilesHtml + '</td>' +
+                    '<td><span class="time-badge">' + revCount + '次</span></td>' +
+                    '<td>' + completionDays + '</td>' +
+                    '<td>' + renderStatusSelect(t.id, status) + '</td>' +
+                    '<td>' +
+                        '<button class="action-btn btn-view" onclick="viewTaskDetail(\'' + t.id + '\')">查看</button>' +
+                        (canReject ? '<button class="action-btn btn-reject" onclick="openRejectModal(\'' + t.id + '\')">打回</button>' : '') +
+                    '</td>' +
+                '</tr>';
+            }).join('');
+        }
+
+        function renderStatusSelect(taskId, currentStatus) {
+            const statuses = ['待开始', '设计中', '待审核', '修改中', '需要修改', '已完成'];
+            let html = '<select class="filter-select" onchange="updateTaskStatus(\'' + taskId + '\', this.value)" style="width:auto;">';
+            statuses.forEach(s => {
+                html += '<option value="' + s + '"' + (s === currentStatus ? ' selected' : '') + '>' + s + '</option>';
+            });
+            html += '</select>';
+            return html;
+        }
+
+        function updateTaskStatus(taskId, newStatus) {
+            const t = tasks.find(x => x.id === taskId);
+            if (!t) return;
+            if (newStatus === '已完成' && t.status !== '已完成') {
+                t.completedAt = new Date().toISOString();
+            }
+            t.status = newStatus;
+            saveTasks();
+            updateDesignerStats();
+            renderDesignerTable();
+            showToast('状态已更新：' + newStatus, 'success');
+        }
+
+        function openRejectModal(taskId) { 
+            pendingTaskId = taskId; 
+            document.getElementById('rejectReason').value = ''; 
+            document.getElementById('rejectModal').classList.add('active'); 
+        }
+        function closeRejectModal() { 
+            document.getElementById('rejectModal').classList.remove('active'); 
+            pendingTaskId = null; 
+        }
+        function submitReject() {
+            const reason = document.getElementById('rejectReason').value.trim();
+            if (!reason) { showToast('请填写打回原因', 'error'); return; }
+            const t = tasks.find(x => x.id === pendingTaskId);
+            if (!t) return;
+            if (!t.revisions) t.revisions = [];
+            t.revisions.push({ 
+                revisionNumber: t.revisions.length + 1, 
+                rejectReason: reason, 
+                status: '需要修改', 
+                createdAt: new Date().toISOString() 
+            });
+            t.status = '需要修改';
+            saveTasks(); 
+            closeRejectModal(); 
+            updateDesignerStats(); 
+            renderDesignerTable();
+            showToast('已打回，等待业务员修改', 'success');
+        }
+
+        function viewTaskDetail(id) {
+            const t = tasks.find(x => x.id === id);
+            if (!t) return;
+            const revCount = getRevisionCount(t);
+            const completionDays = t.status === '已完成' && t.completedAt ? getCompletionDays(t.startTime, t.completedAt) : '-';
+            
+            let revsHtml = '';
+            if (t.revisions && t.revisions.length > 0) {
+                revsHtml = '<div style="margin-top:15px;"><div style="font-weight:600;margin-bottom:10px;">修改记录（共' + revCount + '次）</div>' + 
+                    t.revisions.map((r, i) => {
+                        let filesHtml = '';
+                        if (r.files && r.files.length > 0) {
+                            filesHtml = '<div class="revision-files"><div class="revision-files-title">修改文件（可下载）：</div>' + 
+                                r.files.map(f => '<div><a href="' + f.data + '" download="' + f.name + '" class="btn-download" style="padding:2px 8px;border-radius:4px;font-size:12px;text-decoration:none;">📥 ' + f.name + '</a></div>').join('') + 
+                                '</div>';
+                        }
+                        return '<div style="padding:10px;background:#f9fafb;border-radius:6px;margin-bottom:8px;">' +
+                            '<div style="display:flex;justify-content:space-between;"><strong>第' + (i + 1) + '次修改</strong><span class="status-badge status-' + r.status + '">' + r.status + '</span></div>' +
+                            (r.modifyReason ? '<div style="margin-top:5px;"><strong>修改说明：</strong>' + r.modifyReason + '</div>' : '') +
+                            (r.rejectReason ? '<div style="margin-top:5px;color:#dc2626;"><strong>打回原因：</strong>' + r.rejectReason + '</div>' : '') +
+                            filesHtml +
+                            '</div>';
+                    }).join('') + '</div>';
+            }
+            
+            let refFilesHtml = '';
+            if (t.refFiles && t.refFiles.length > 0) {
+                refFilesHtml = '<div style="margin-top:10px;"><strong>参考文件：</strong>' + 
+                    t.refFiles.map(f => '<a href="' + f.data + '" download="' + f.name + '" style="color:#1e40af;text-decoration:none;margin-right:10px;">📎 ' + f.name + '</a>').join('') + 
+                    '</div>';
+            }
+            
+            document.getElementById('detailBody').innerHTML = 
+                '<div class="detail-row"><div class="detail-label">设计需求：</div><div class="detail-value">' + t.need + '</div></div>' +
+                '<div class="detail-row"><div class="detail-label">业务员：</div><div class="detail-value">' + t.salesName + ' (' + t.dept + ')</div></div>' +
+                '<div class="detail-row"><div class="detail-label">设计师：</div><div class="detail-value">' + t.designer + '</div></div>' +
+                '<div class="detail-row"><div class="detail-label">开始时间：</div><div class="detail-value">' + (t.startTime ? new Date(t.startTime).toLocaleString('zh-CN') : '-') + '</div></div>' +
+                '<div class="detail-row"><div class="detail-label">截止时间：</div><div class="detail-value">' + (t.endTime ? new Date(t.endTime).toLocaleString('zh-CN') : '-') + '</div></div>' +
+                '<div class="detail-row"><div class="detail-label">修改次数：</div><div class="detail-value"><span class="time-badge">' + revCount + '次</span></div></div>' +
+                '<div class="detail-row"><div class="detail-label">完成天数：</div><div class="detail-value">' + completionDays + '</div></div>' +
+                '<div class="detail-row"><div class="detail-label">当前状态：</div><div class="detail-value"><span class="status-badge status-' + (t.status || '待开始') + '">' + (t.status || '待开始') + '</span></div></div>' +
+                '<div class="detail-row"><div class="detail-label">需求说明：</div><div class="detail-value">' + (t.desc || '无') + '</div></div>' +
+                refFilesHtml + revsHtml;
+            document.getElementById('detailModal').classList.add('active');
+        }
+        function closeDetailModal() { document.getElementById('detailModal').classList.remove('active'); }
+
+        // 管理者功能
+        function renderAdminStats() {
+            document.getElementById('adminTotalTasks').textContent = filteredTasks.length;
+            document.getElementById('adminTotalRevisions').textContent = filteredTasks.reduce((s, t) => s + getRevisionCount(t), 0);
+            document.getElementById('adminCompletedTasks').textContent = filteredTasks.filter(t => getTaskStatus(t) === '已完成').length;
+        }
+
+        function renderPersonStats() {
+            const stats = {};
+            filteredTasks.forEach(t => {
+                if (!stats[t.salesName]) stats[t.salesName] = { name: t.salesName, dept: t.dept, tasks: 0, revisions: 0 };
+                stats[t.salesName].tasks++;
+                stats[t.salesName].revisions += getRevisionCount(t);
+            });
+            document.getElementById('personStats').innerHTML = Object.values(stats).map(s => '<div class="stat-box" style="display:inline-block;width:calc(25% - 15px);margin:7px;"><div style="font-size:14px;font-weight:600;margin-bottom:5px;">' + s.name + '</div><div style="font-size:12px;color:#666;">' + s.dept + '</div><div style="margin-top:10px;"><span class="time-badge">' + s.tasks + '个任务</span><span class="time-badge" style="margin-left:5px;">' + s.revisions + '次修改</span></div></div>').join('');
+        }
+
+        function renderDeptStats() {
+            const stats = {};
+            filteredTasks.forEach(t => { if (!stats[t.dept]) stats[t.dept] = { tasks: 0, revisions: 0 }; stats[t.dept].tasks++; stats[t.dept].revisions += getRevisionCount(t); });
+            document.getElementById('deptStats').innerHTML = Object.entries(stats).map(([d, s]) => '<div class="stat-box" style="display:inline-block;width:calc(33% - 15px);margin:7px;"><div style="font-size:16px;font-weight:600;margin-bottom:10px;">' + d + '</div><div style="display:flex;justify-content:space-around;"><div><div style="font-size:24px;font-weight:700;color:#667eea;">' + s.tasks + '</div><div style="font-size:13px;color:#666;">任务</div></div><div><div style="font-size:24px;font-weight:700;color:#667eea;">' + s.revisions + '</div><div style="font-size:13px;color:#666;">修改</div></div></div></div>').join('');
+        }
+
+        function renderDesignerStats() {
+            const stats = {};
+            filteredTasks.forEach(t => {
+                const designer = t.designer || '未指派';
+                if (!stats[designer]) stats[designer] = { name: designer, tasks: 0, revisions: 0, completed: 0, pending: 0 };
+                stats[designer].tasks++;
+                stats[designer].revisions += getRevisionCount(t);
+                if (t.status === '已完成') stats[designer].completed++;
+                else stats[designer].pending++;
+            });
+            document.getElementById('designerStats').innerHTML = Object.values(stats).map(s => '<div class="stat-box" style="display:inline-block;width:calc(25% - 15px);margin:7px;"><div style="font-size:16px;font-weight:600;margin-bottom:10px;">' + s.name + '</div><div style="display:flex;justify-content:space-around;flex-wrap:wrap;"><div style="text-align:center;margin:5px;"><div style="font-size:20px;font-weight:700;color:#667eea;">' + s.tasks + '</div><div style="font-size:12px;color:#666;">总任务</div></div><div style="text-align:center;margin:5px;"><div style="font-size:20px;font-weight:700;color:#10b981;">' + s.completed + '</div><div style="font-size:12px;color:#666;">已完成</div></div><div style="text-align:center;margin:5px;"><div style="font-size:20px;font-weight:700;color:#f59e0b;">' + s.pending + '</div><div style="font-size:12px;color:#666;">未完成</div></div><div style="text-align:center;margin:5px;"><div style="font-size:20px;font-weight:700;color:#ef4444;">' + s.revisions + '</div><div style="font-size:12px;color:#666;">修改次数</div></div></div></div>').join('');
+        }
+
+        function renderMonthlyChart() {
+            const ctx = document.getElementById('monthlyChart').getContext('2d');
+            const months = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+            const mTasks = new Array(12).fill(0), mRevs = new Array(12).fill(0);
+            filteredTasks.forEach(t => { const m = new Date(t.createdAt).getMonth(); mTasks[m]++; mRevs[m] += getRevisionCount(t); });
+            if (monthlyChart) monthlyChart.destroy();
+            monthlyChart = new Chart(ctx, { type: 'bar', data: { labels: months, datasets: [{ label: '新建任务', data: mTasks, backgroundColor: '#667eea' }, { label: '修改次数', data: mRevs, backgroundColor: '#f59e0b' }] }, options: { responsive: true, scales: { y: { beginAtZero: true } } } });
+        }
+
+        // 管理者筛选功能
+        function applyAdminFilters() {
+            const deptFilter = document.getElementById('adminDeptFilter').value;
+            const designerFilter = document.getElementById('adminDesignerFilter').value;
+            const statusFilter = document.getElementById('adminStatusFilter').value;
+            const revisionSort = document.getElementById('adminRevisionSort').value;
+            
+            // 从原始数据开始筛选
+            let result = [...tasks];
+            
+            // 部门筛选
+            if (deptFilter) result = result.filter(t => t.dept === deptFilter);
+            
+            // 设计师筛选
+            if (designerFilter) result = result.filter(t => t.designer === designerFilter);
+            
+            // 状态筛选
+            if (statusFilter) result = result.filter(t => (t.status || '待开始') === statusFilter);
+            
+            // 修改次数排序
+            if (revisionSort === 'desc') {
+                result.sort((a, b) => getRevisionCount(b) - getRevisionCount(a));
+            } else if (revisionSort === 'asc') {
+                result.sort((a, b) => getRevisionCount(a) - getRevisionCount(b));
+            }
+            
+            filteredTasks = result;
+            renderAdminStats();
+            renderPersonStats();
+            renderDesignerStats();
+            renderDeptStats();
+            renderMonthlyChart();
+            renderAdminTable();
+        }
+
+        function renderAdminTable() {
+            const tbody = document.getElementById('adminTasksTable');
+            if (!tbody) return;
+            if (filteredTasks.length === 0) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:40px;color:#999;">暂无任务</td></tr>'; return; }
+            tbody.innerHTML = filteredTasks.map(t => {
+                const revCount = getRevisionCount(t);
+                const status = t.status || '待开始';
+                const completionDays = t.status === '已完成' && t.completedAt ? getCompletionDays(t.startTime, t.completedAt) : '-';
+                return '<tr>' +
+                    '<td><strong>' + t.need + '</strong></td>' +
+                    '<td>' + t.salesName + '</td>' +
+                    '<td>' + t.dept + '</td>' +
+                    '<td>' + t.designer + '</td>' +
+                    '<td><span class="time-badge">' + revCount + '次</span></td>' +
+                    '<td>' + completionDays + '</td>' +
+                    '<td><span class="status-badge status-' + status + '">' + status + '</span></td>' +
+                    '<td><button class="action-btn btn-view" onclick="viewTaskDetail(\'' + t.id + '\')">查看</button></td>' +
+                '</tr>';
+            }).join('');
+        }
+
+        function setDateRange(range) {
+            const today = new Date();
+            let start, end;
+            if (range === 'week') { const ws = new Date(today); ws.setDate(today.getDate() - today.getDay()); start = ws.toISOString().split('T')[0]; end = today.toISOString().split('T')[0]; }
+            else if (range === 'month') { start = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0]; end = today.toISOString().split('T')[0]; }
+            else if (range === 'year') { start = new Date(today.getFullYear(), 0, 1).toISOString().split('T')[0]; end = today.toISOString().split('T')[0]; }
+            else { start = ''; end = ''; }
+            document.getElementById('exportStartDate').value = start;
+            document.getElementById('exportEndDate').value = end;
+            filterByDateRange();
+        }
+
+        function filterByDateRange() {
+            // 应用所有筛选条件（包括日期范围）
+            const start = document.getElementById('exportStartDate').value;
+            const end = document.getElementById('exportEndDate').value;
+            const deptFilter = document.getElementById('adminDeptFilter').value;
+            const designerFilter = document.getElementById('adminDesignerFilter').value;
+            const statusFilter = document.getElementById('adminStatusFilter').value;
+            const revisionSort = document.getElementById('adminRevisionSort').value;
+            
+            let result = [...tasks];
+            
+            // 日期范围筛选
+            if (start || end) {
+                result = result.filter(t => { const d = new Date(t.createdAt).toISOString().split('T')[0]; return (!start || d >= start) && (!end || d <= end); });
+            }
+            
+            // 其他筛选条件
+            if (deptFilter) result = result.filter(t => t.dept === deptFilter);
+            if (designerFilter) result = result.filter(t => t.designer === designerFilter);
+            if (statusFilter) result = result.filter(t => (t.status || '待开始') === statusFilter);
+            
+            // 排序
+            if (revisionSort === 'desc') {
+                result.sort((a, b) => getRevisionCount(b) - getRevisionCount(a));
+            } else if (revisionSort === 'asc') {
+                result.sort((a, b) => getRevisionCount(a) - getRevisionCount(b));
+            }
+            
+            filteredTasks = result;
+            renderAdminStats(); renderPersonStats(); renderDesignerStats(); renderDeptStats(); renderMonthlyChart(); renderAdminTable();
+        }
+
+        function deleteTask(id) {
+            if (!confirm('确定删除此任务？')) return;
+            tasks = tasks.filter(t => t.id !== id);
+            saveTasks(); filterByDateRange();
+            showToast('删除成功', 'success');
+        }
+
+        function saveTasks() { localStorage.setItem('designTasks_v8', JSON.stringify(tasks)); }
+
+        function exportToExcel() {
+            const data = filteredTasks.map(t => ({'业务员': t.salesName, '部门': t.dept, '设计需求': t.need, '设计师': t.designer, '修改次数': getRevisionCount(t), '状态': getTaskStatus(t), '提交时间': new Date(t.createdAt).toLocaleString('zh-CN')}));
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '设计任务');
+            XLSX.writeFile(wb, '设计任务_' + new Date().toISOString().split('T')[0] + '.xlsx');
+        }
+
+        function exportToPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.setFontSize(16); doc.text('Design Task Report', 14, 20);
+            let y = 35; doc.setFontSize(10);
+            filteredTasks.forEach((t, i) => { if (y > 250) { doc.addPage(); y = 20; } doc.text((i + 1) + '. ' + t.need + ' | ' + t.salesName + ' | ' + t.designer + ' | 修改' + getRevisionCount(t) + '次', 14, y); y += 10; });
+            doc.save('设计任务_' + new Date().toISOString().split('T')[0] + '.pdf');
+        }
+
+        function exportToJSON() {
+            const blob = new Blob([JSON.stringify(filteredTasks, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'design_tasks_' + new Date().toISOString().split('T')[0] + '.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function clearAllData() {
+            if (!confirm('确定清空所有数据？此操作不可恢复！')) return;
+            tasks = []; saveTasks(); filteredTasks = [];
+            renderAdminStats(); renderPersonStats(); renderDesignerStats(); renderDeptStats(); renderMonthlyChart(); renderAdminTable();
+            showToast('数据已清空', 'success');
+        }
+    </script>
+</body>
+</html>
